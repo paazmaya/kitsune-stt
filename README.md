@@ -66,7 +66,13 @@ cargo test
 
 # With all features
 cargo test --all-features
+
+# Coverage for SonarCloud (requires cargo-tarpaulin on Linux)
+cargo tarpaulin --no-fail-fast --out Xml
 ```
+
+CI uploads the Cobertura report to SonarCloud using `SONAR_TOKEN`. Import the
+project into SonarCloud and disable automatic analysis first.
 
 ### Code Quality
 

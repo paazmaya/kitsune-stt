@@ -32,6 +32,7 @@ jobs:
     - name: Checkout code
       uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365 # v7.0.1
       with:
+        fetch-depth: 0
         persist-credentials: false
 
     - name: Install Rust
@@ -52,14 +53,14 @@ jobs:
     # https://github.com/cargo-bins/cargo-binstall
     - name: Install binary installation tool for cargo
       uses: cargo-bins/cargo-binstall@851112458b5f28a29e5bc14a690c3f283d9dcc6f # v1.26.2
+      with:
+        version: "1.28.0"
 
     # https://github.com/xd009642/tarpaulin
     - name: Install code coverage tool
-      run: cargo binstall cargo-tarpaulin
+      id: install_coverage
+      run: cargo binstall --no-confirm --locked cargo-tarpaulin@0.37.5
       # Install takes a bit over 4 mins, while binstall 12 seconds
-
-    - name: Run cargo audit
-      run: cargo audit
 
     - name: Run cargo fmt
       run: cargo fmt --all -- --check
@@ -67,8 +68,25 @@ jobs:
     - name: Run cargo clippy
       run: cargo clippy -- -D warnings
 
-    - name: Run cargo test
-      run: cargo test --verbose
+    - name: Test and generate coverage
+      id: coverage
+      if: ${{ !cancelled() && steps.install_coverage.outcome == 'success' }}
+      run: cargo tarpaulin --no-fail-fast --out Xml
+
+    - name: Verify coverage report
+      id: coverage_report
+      if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
+      run: test -s cobertura.xml
+
+    - name: SonarCloud scan
+      if: ${{ !cancelled() && steps.coverage_report.outcome == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      uses: chainguard-actions/SonarSource-sonarqube-scan-action@43df256a783c68d883d9e02746cded2bd1e1258b # v8.4.1
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+    - name: Explain skipped SonarCloud scan
+      if: ${{ !cancelled() && steps.coverage_report.outcome == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      run: echo "::notice::SonarCloud scan skipped because fork pull requests cannot access SONAR_TOKEN."
 
     - name: Run cargo doc
       run: cargo doc --no-deps

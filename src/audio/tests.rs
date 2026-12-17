@@ -94,3 +94,11 @@ fn test_pcm_decode_channel_averaging() {
     // Just verify compilation - actual multi-channel test would need fixture
     let _ = path;
 }
+
+#[test]
+fn test_resample_multiple_chunks_and_partial_tail() {
+    let input: Vec<f32> = (0..6000).map(|i| (i % 11) as f32 / 10.0).collect();
+    let output = resample(&input, 44_100, 16_000).unwrap();
+    assert!(!output.is_empty());
+    assert!(output.len() < input.len());
+}

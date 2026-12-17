@@ -56,11 +56,10 @@ jobs:
       with:
         version: "1.28.0"
 
-    # https://github.com/xd009642/tarpaulin
+    # https://github.com/taiki-e/cargo-llvm-cov
     - name: Install code coverage tool
       id: install_coverage
-      run: cargo binstall --no-confirm --locked cargo-tarpaulin@0.37.5
-      # Install takes a bit over 4 mins, while binstall 12 seconds
+      run: cargo binstall --no-confirm --locked cargo-llvm-cov@0.9.4
 
     - name: Run cargo fmt
       run: cargo fmt --all -- --check
@@ -68,10 +67,15 @@ jobs:
     - name: Run cargo clippy
       run: cargo clippy -- -D warnings
 
+    - name: Install nightly coverage support
+      run: rustup toolchain install nightly-2026-12-01 --profile minimal --component llvm-tools-preview
+
     - name: Test and generate coverage
       id: coverage
       if: ${{ !cancelled() && steps.install_coverage.outcome == 'success' }}
-      run: cargo tarpaulin --no-fail-fast --out Xml
+      run: >-
+        cargo +nightly-2026-12-01 llvm-cov --all-targets
+        --fail-under-lines 99 --cobertura --output-path cobertura.xml
 
     - name: Verify coverage report
       id: coverage_report

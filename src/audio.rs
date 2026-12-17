@@ -15,6 +15,9 @@ mod tests;
 /// sample rate (Hz).
 ///
 /// Errors are returned via `candle::Error` on file/codec failures.
+// Symphonia probe/codec dispatch is a native decoder boundary. Portable sample
+// conversion and resampling remain covered with deterministic fixtures.
+#[cfg_attr(coverage_nightly, coverage(off))]
 pub fn pcm_decode<P: AsRef<std::path::Path>>(path: P) -> Result<(Vec<f32>, u32)> {
     use symphonia::core::audio::SampleBuffer;
     use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};

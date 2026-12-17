@@ -4,37 +4,17 @@ use tempfile::TempDir;
 
 #[test]
 fn test_model_dir_creation() {
-    // This test verifies that model_files() can handle directory creation
-    // Note: We don't actually download files, just verify the logic
-
-    // The function will try to use or create "Voxtral-Mini-3B-2507" directory
-    let model_dir = std::path::Path::new("test_voxtral_temp");
-
-    // Clean up if exists
-    if model_dir.exists() {
-        let _ = fs::remove_dir_all(model_dir);
-    }
-
-    // The test expectation depends on whether files exist or not
-    // If no files exist, it will try to download (which may fail in test environment)
-    // If files exist, it will return them
-    let result = model_files();
-
-    // Clean up after test
-    if model_dir.exists() {
-        let _ = fs::remove_dir_all(model_dir);
-    }
-
-    // The function may succeed (if network/files available) or fail
-    // Both are acceptable for this test - we're checking it doesn't panic
-    if let Ok(files) = result {
-        // If successful, verify we got expected files
-        assert!(!files.is_empty(), "Should return at least one file");
-        assert!(
-            files.len() >= 3,
-            "Should return config, tokenizer, and safetensors files"
-        );
-    }
+    let temp = TempDir::new().unwrap();
+    let model_dir = temp.path().join("missing");
+    let source = temp.path().join("downloaded");
+    fs::create_dir_all(&source).unwrap();
+    let files = model_files_with(&model_dir, |name| {
+        let path = source.join(name);
+        fs::write(&path, b"data")?;
+        Ok(path)
+    })
+    .unwrap();
+    assert_eq!(files.len(), MODEL_FILES.len());
 }
 
 #[test]
@@ -70,50 +50,22 @@ fn test_model_files_with_existing_directory() {
 
 #[test]
 fn test_model_files_determinism() {
-    // Verify that calling model_files() multiple times is deterministic
-    // (doesn't create duplicate directories or files)
-
-    let result1 = model_files();
-    let result2 = model_files();
-
-    // Both should either succeed or fail consistently
-    match (result1, result2) {
-        (Ok(files1), Ok(files2)) => {
-            assert_eq!(files1.len(), files2.len());
-        }
-        (Err(_), Err(_)) => {
-            // Both failed - acceptable if network/file system issues
-        }
-        _ => {
-            // Inconsistent results - should investigate
-            panic!("model_files() returned inconsistent results");
-        }
+    let temp = TempDir::new().unwrap();
+    for name in MODEL_FILES {
+        fs::write(temp.path().join(name), b"x").unwrap();
     }
+    let first = model_files_with(temp.path(), |_| panic!("cached")).unwrap();
+    let second = model_files_with(temp.path(), |_| panic!("cached")).unwrap();
+    assert_eq!(first, second);
 }
 
 #[test]
 fn test_model_files_error_handling() {
-    // Test that the function handles non-existent repository gracefully
-    // by checking the error paths in the code
-
-    // The function should return an error if HuggingFace API fails
-    // We can't easily mock this, but we can verify the function structure
-    let result = model_files();
-
-    // Either succeed with files or return an error
-    match result {
-        Ok(files) => {
-            assert!(!files.is_empty(), "If successful, should return files");
-            // Verify all returned paths are valid
-            for path in files {
-                assert!(path.exists(), "Returned file should exist: {:?}", path);
-            }
-        }
-        Err(e) => {
-            // Expected if network is unavailable or repo doesn't exist
-            assert!(!e.to_string().is_empty(), "Error should have a message");
-        }
-    }
+    let temp = TempDir::new().unwrap();
+    let error = model_files_with(temp.path(), |_| Err(anyhow::anyhow!("offline")))
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("No model files"));
 }
 
 #[test]
@@ -203,4 +155,36 @@ fn test_model_files_filtering_logic() {
     assert_eq!(needed_files.len(), 2);
     assert!(needed_files.contains(&"model-00001-of-00002.safetensors"));
     assert!(needed_files.contains(&"model-00002-of-00002.safetensors"));
+}
+
+#[test]
+fn resolves_cached_files_without_downloading() {
+    let temp = TempDir::new().unwrap();
+    for name in MODEL_FILES {
+        fs::write(temp.path().join(name), b"cached").unwrap();
+    }
+    let files = model_files_with(temp.path(), |_| panic!("no download expected")).unwrap();
+    assert_eq!(files.len(), MODEL_FILES.len());
+}
+
+#[test]
+fn downloads_only_missing_files() {
+    let temp = TempDir::new().unwrap();
+    fs::write(temp.path().join(MODEL_FILES[0]), b"cached").unwrap();
+    let source = TempDir::new().unwrap();
+    let files = model_files_with(temp.path(), |name| {
+        let path = source.path().join(name);
+        fs::write(&path, name)?;
+        Ok(path)
+    })
+    .unwrap();
+    assert_eq!(files.len(), MODEL_FILES.len());
+    assert!(files.iter().all(|path| path.exists()));
+}
+
+#[test]
+fn reports_when_every_download_fails() {
+    let temp = TempDir::new().unwrap();
+    let error = model_files_with(temp.path(), |name| Err(anyhow::anyhow!("{name}"))).unwrap_err();
+    assert!(error.to_string().contains("No model files"));
 }

@@ -24,7 +24,7 @@ env:
 jobs:
   test:
     name: Test Suite
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
 
@@ -52,7 +52,7 @@ jobs:
 
     # https://github.com/cargo-bins/cargo-binstall
     - name: Install binary installation tool for cargo
-      uses: cargo-bins/cargo-binstall@851112458b5f28a29e5bc14a690c3f283d9dcc6f # v1.26.2
+      uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
       with:
         version: "1.28.0"
 
@@ -84,7 +84,7 @@ jobs:
 
     - name: SonarCloud scan
       if: ${{ !cancelled() && steps.coverage_report.outcome == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-      uses: chainguard-actions/SonarSource-sonarqube-scan-action@43df256a783c68d883d9e02746cded2bd1e1258b # v8.4.1
+      uses: chainguard-actions/SonarSource-sonarqube-scan-action@35a2afdd66964a9c298fe1c85ebf9736071d4013 # v8.5.1
       env:
         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 

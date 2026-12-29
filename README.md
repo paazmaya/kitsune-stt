@@ -1,4 +1,4 @@
-# kitsune-stt
+# kitsune-stt (狐)
 
 [![CI](https://github.com/paazmaya/kitsune-stt/actions/workflows/ci.yml/badge.svg)](https://github.com/paazmaya/kitsune-stt/actions/workflows/ci.yml)
 
@@ -7,6 +7,12 @@ An Speech-to-Text implementation in Rust of Voxtral speech recognition using can
 ![Fox speaking to microphone and writing papers](./logo.png)
 
 The model used in the conversion is https://huggingface.co/mistralai/Voxtral-Mini-3B-2507
+
+## Background for the project name
+
+The Japanese word `kitsune` (狐) means fox. It gives this speech-to-text project a short, memorable name and continues the creator's use of Japanese names across open-source projects.
+
+[Read more about the creator's interest in Japanese and Ryukyuan culture and martial arts at `karatejukka.fi`.](https://karatejukka.fi)
 
 ## Features
 
@@ -98,6 +104,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed development guidelines.
 - pkg-config (Linux)
 - CUDA toolkit (optional, for GPU)
 - ~7GB disk space (for model files)
+
+## Version history
+
+[Changes happening across different versions and upcoming changes are tracked in the `CHANGELOG.md` file.](CHANGELOG.md)
 
 ## License
 
